@@ -1813,7 +1813,7 @@ function pick(cx,cy){
 const pointers=new Map();let down=null,moved=false,pinch=null,stroke=null;
 const canPaint=()=>selTool&&phase==='idle'&&!G.done&&G.mode!=='demo';
 canvas.addEventListener('pointerdown',e=>{
-  canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  try{canvas.setPointerCapture(e.pointerId)}catch(_){}pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size===1){down={x:e.clientX,y:e.clientY};moved=false;
     // with a tool selected, a left-drag paints pieces along the path (right-drag still turns the camera)
     if(canPaint()&&e.button===0){stroke={seen:new Set(),undo:[]};const p=pick(e.clientX,e.clientY);if(p)paintAt(p[0],p[1],true)}}
@@ -1821,6 +1821,8 @@ canvas.addEventListener('pointerdown',e=>{
   unlockAudio();
 });
 canvas.addEventListener('pointermove',e=>{
+  // a mouse moving with no button held is never a drag (the release may have been lost outside the canvas)
+  if(e.pointerType==='mouse'&&e.buttons===0&&pointers.has(e.pointerId))endPointer(e);
   if(!pointers.has(e.pointerId)){if(e.pointerType==='mouse')hover(pick(e.clientX,e.clientY));return}
   const p=pointers.get(e.pointerId);const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(pointers.size===2&&pinch){const [a,b]=[...pointers.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);cam.r=clamp(pinch.r*pinch.d/Math.max(1,d),12,48);const mx=(a.x+b.x)/2;cam.theta+=(mx-pinch.mx)*0.008;pinch.mx=mx;return}
@@ -1848,7 +1850,7 @@ function paintAt(x,z,first){
   stroke.undo.push({x,z,tile:clone(T(x,z))});placeAt(x,z);
 }
 function endStroke(){const s=stroke;stroke=null;if(s&&s.undo.length){pushUndo(s.undo);if(s.undo.length>1)announce(`Placed ${s.undo.length} pieces.`)}}
-canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);
+canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);canvas.addEventListener('lostpointercapture',endPointer);addEventListener('blur',()=>{pointers.clear();pinch=null;down=null;if(stroke)endStroke()});
 canvas.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!pointers.size)hover(null)});
 canvas.addEventListener('wheel',e=>{e.preventDefault();cam.r=clamp(cam.r*(1+Math.sign(e.deltaY)*0.08),12,48)},{passive:false});
 
