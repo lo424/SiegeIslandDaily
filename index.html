@@ -1595,7 +1595,7 @@ function buildTile(x,z){
   const t=T(x,z);if(!t)return;
   const H=t.h*0.5+0.7;
   const side=lam(sideColor(t));
-  const topMat=new THREE.MeshLambertMaterial({color:tileTopColor(t,x,z)});
+  const topMat=new THREE.MeshLambertMaterial({color:tileTopColor(t,x,z),polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const m=new THREE.Mesh(box(1,H,1),[side,side,topMat,side,side,side]);
   m.position.set(x-C,top(t)-H/2,z-C);m.receiveShadow=true;m.castShadow=true;
   m.userData={x,z};tileGroup.add(m);tileMesh[x][z]=m;
@@ -1757,10 +1757,15 @@ function islandBox(){
   for(const [x,z] of G.land){const tt=T(x,z);if(!tt)continue;for(const [a,c] of [[-.5,-.5],[.5,.5],[-.5,.5],[.5,-.5]]){for(const y of [0,top(tt)]){v.set(x-C+a,y,z-C+c).project(camera);const sx=(v.x+1)/2*W,sy=(1-v.y)/2*H;if(sx<l)l=sx;if(sx>r)r=sx;if(sy<t)t=sy;if(sy>b)b=sy}}}
   return {l,t,r,b};
 }
-let vfShift=0,vfX=0;
+let vfShift=0,vfX=0,vfTS=0,vfTX=0;
+// the view offset glides toward its target every frame (see stepViewFit) so the island never jumps
+function stepViewFit(dt){
+  if(document.body.classList.contains('intro')||!G.land||!G.land.length)return;const k=1-Math.exp(-dt*7);const ns=vfShift+(vfTS-vfShift)*k,nx=vfX+(vfTX-vfX)*k;
+  if(Math.abs(ns-vfShift)<0.01&&Math.abs(nx-vfX)<0.01)return;vfShift=ns;vfX=nx;
+  const w=stage.clientWidth,h=stage.clientHeight;camera.setViewOffset(w,h,-vfX,-vfShift,w,h);camera.updateProjectionMatrix();vfLast=vfShift}
 function viewFit(){
   const w=stage.clientWidth,h=stage.clientHeight;
-  if(document.body.classList.contains('intro')||!G.land.length){if(vfLast!==0){camera.clearViewOffset();camera.updateProjectionMatrix();vfLast=0;vfShift=0;vfX=0}return}
+  if(document.body.classList.contains('intro')||!G.land.length){if(vfLast!==0){camera.clearViewOffset();camera.updateProjectionMatrix();vfLast=0;vfShift=0;vfX=0;vfTS=0;vfTX=0}return}
   const portrait=w/Math.max(1,h)<=0.8;
   const vis=q=>{const e=$(q);if(!e||e.hidden||getComputedStyle(e).display==='none')return null;const r=e.getBoundingClientRect();return r.height&&r.width?r:null};
   let topY=0,botY=h,fl=14,fr=w-14;const tr=vis('#tray');if(tr)botY=tr.top;const dk=vis('.dock');
@@ -1779,11 +1784,11 @@ function viewFit(){
   const atBase=Math.abs(cam.r-cam.rBase)<0.5;
   const box=islandBox();const bw=box.r-box.l,bh=box.b-box.t;if(!(bw>0&&bh>0))return;
   const fill=portrait?1:0.92;
-  if(atBase&&phase==='idle'){const sc=Math.min((fr-fl)/bw,(botY-topY)/bh)*fill;if(Math.abs(sc-1)>0.04){cam.rBase=Math.max(18,Math.min(70,cam.rBase/Math.pow(sc,0.85)));cam.r=cam.rBase}}
+  if(atBase&&phase==='idle'){const sc=Math.min((fr-fl)/bw,(botY-topY)/bh)*fill;if(Math.abs(sc-1)>0.04){cam.rBase=Math.max(18,Math.min(70,cam.rBase/Math.pow(sc,0.85)));camTo({r:cam.rBase},0.6)}}
   const d=(topY+botY)/2-(box.t+box.b)/2,dx=(fl+fr)/2-(box.l+box.r)/2;
-  if(Math.abs(d)>3||Math.abs(dx)>3){vfShift=Math.round(vfShift+d*0.85);vfX=Math.round(vfX+dx*0.85);camera.setViewOffset(w,h,-vfX,-vfShift,w,h);camera.updateProjectionMatrix();vfLast=vfShift}
+  if(Math.abs(d)>1.5||Math.abs(dx)>1.5){vfTS=vfShift+d;vfTX=vfX+dx}
 }
-setInterval(viewFit,300);
+setInterval(viewFit,120);
 // on phones the Hint and Brace buttons live in the bottom bar, next to Undo and Clear
 const PHONE_MQ=matchMedia('(max-width:520px)');
 function placeActions(){
@@ -3553,7 +3558,7 @@ function loopOnce(now){
   if(shake>0)shake=Math.max(0,shake-dt*1.2);
   // cozy idle drift: after 20 s without input the camera slowly circles the island
   if(!REDUCED&&phase==='idle'&&!introRun&&!V.running&&now-(window.__lastInput||0)>20000)cam.theta+=dt*0.06;
-  placeCamera();renderer.render(scene,camera);
+  stepViewFit(dt);placeCamera();renderer.render(scene,camera);
 }
 function loop(now){loopOnce(now);requestAnimationFrame(loop)}
 
