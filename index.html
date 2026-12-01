@@ -1562,7 +1562,7 @@ function shade(hex,f){const c=new THREE.Color(hex);c.multiplyScalar(f);return c.
 const seaGeo=new THREE.PlaneGeometry(140,140,70,70);seaGeo.rotateX(-Math.PI/2);
 const seaBase=Float32Array.from(seaGeo.attributes.position.array);
 const sea=new THREE.Mesh(seaGeo,new THREE.MeshLambertMaterial({color:0x86cfd6,transparent:true,opacity:0.9}));
-sea.position.y=0.22;sea.receiveShadow=false;scene.add(sea);
+sea.position.y=0.22;sea.receiveShadow=false;sea.renderOrder=10;scene.add(sea);
 const shallows=new THREE.Mesh(new THREE.CircleGeometry(9.5,48),new THREE.MeshBasicMaterial({color:0xbfeee6}));
 shallows.rotation.x=-Math.PI/2;shallows.position.y=-0.3;scene.add(shallows);
 const seabed=new THREE.Mesh(new THREE.CircleGeometry(60,48),new THREE.MeshBasicMaterial({color:0x6fb8c4}));
